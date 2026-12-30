@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Student Attendance Tracker</title>
+<meta name="claude:search" content="Student attendance tracker web app. Add students, mark each one present, late or absent for any date, and see attendance percentages and summaries per student. Data is saved in the browser. Clean teal design with a progress ring and light and dark modes. Similar to a class register or roll call sheet.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F2F8F6;--tx:#0F2420;--mut:#587069;--panel:#fff;--line:#D3E3DE;--acc:#0F766E;--on:#fff;--p:#15803D;--l:#B45309;--a:#C2410C;--pbg:#DCFCE7;--lbg:#FEF3C7;--abg:#FFE4D6;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0B1A17;--tx:#E6F4F0;--mut:#8DB0A7;--panel:#122723;--line:#1F3D37;--acc:#5EEAD4;--on:#04201C;--p:#4ADE80;--l:#FBBF24;--a:#FB923C;--pbg:#12351F;--lbg:#3A2E0B;--abg:#3D200E;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0B1A17;--tx:#E6F4F0;--mut:#8DB0A7;--panel:#122723;--line:#1F3D37;--acc:#5EEAD4;--on:#04201C;--p:#4ADE80;--l:#FBBF24;--a:#FB923C;--pbg:#12351F;--lbg:#3A2E0B;--abg:#3D200E;color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+html{height:100%;scroll-padding-top:calc(env(safe-area-inset-top,0px) + 70px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:400 1rem/1.55 Manrope,system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:860px;margin:0 auto;padding:0 18px}
+header{padding:34px 0 8px}
+h1{font-size:clamp(1.9rem,6vw,2.8rem);letter-spacing:-.035em;line-height:1.05;margin:0 0 4px;font-weight:800}
+.sub{margin:0;color:var(--mut)}
+.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;gap:6px;padding:14px 0;border-bottom:1px solid var(--line)}
+.tab{flex:1;border:0;background:none;padding:10px;border-radius:12px;font-weight:600;color:var(--mut);cursor:pointer;transition:all .2s}
+.tab[aria-selected="true"]{background:var(--acc);color:var(--on)}
+.pane{display:none;padding:22px 0 60px;animation:in .4s both}
+.pane.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+.top{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.ringbox{position:relative;width:104px;height:104px;flex:none}
+.ringbox svg{transform:rotate(-90deg)}
+.ringbox circle{fill:none;stroke-width:10}
+.ringbox .bg{stroke:var(--line)}
+.ringbox .fg{stroke:var(--acc);stroke-linecap:round;stroke-dasharray:289;stroke-dashoffset:289;transition:stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)}
+.ringbox b{position:absolute;inset:0;display:grid;place-items:center;font-size:1.4rem;font-weight:800}
+.sum{display:flex;gap:8px;flex-wrap:wrap;flex:1}
+.pill{border-radius:12px;padding:8px 14px;font-weight:600;font-size:.9rem;min-width:84px}
+.pill b{display:block;font-size:1.3rem;line-height:1.2}
+.pill.p{background:var(--pbg);color:var(--p)}.pill.l{background:var(--lbg);color:var(--l)}.pill.a{background:var(--abg);color:var(--a)}.pill.u{background:var(--line);color:var(--mut)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+input[type=date],input[type=text]{background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;min-width:0}
+input[type=text]{flex:1;min-width:150px}
+.btn{border:1.5px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 16px;font-weight:600;cursor:pointer;transition:transform .15s,border-color .2s}
+.btn:hover{border-color:var(--acc);transform:translateY(-1px)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.btn.sm{padding:6px 12px;font-size:.85rem}
+.list{display:grid;gap:10px}
+.st{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;animation:in .35s both;animation-delay:calc(var(--i)*25ms)}
+.av{width:40px;height:40px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-weight:800;flex:none}
+.nm{flex:1;min-width:110px;font-weight:600;overflow-wrap:anywhere}
+.nm small{display:block;color:var(--mut);font-weight:400}
+.seg{display:flex;gap:6px}
+.seg button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:none;font-weight:800;cursor:pointer;transition:all .15s}
+.seg button[data-v=P][aria-pressed=true]{background:var(--p);border-color:var(--p);color:var(--on)}
+.seg button[data-v=L][aria-pressed=true]{background:var(--l);border-color:var(--l);color:var(--on)}
+.seg button[data-v=A][aria-pressed=true]{background:var(--a);border-color:var(--a);color:var(--on)}
+.bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden;width:100%}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:8px;transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.rep{width:100%;display:flex;justify-content:space-between;color:var(--mut);font-size:.85rem}
+.pc{font-weight:800;font-size:1.3rem}
+.empty{text-align:center;padding:44px 10px;color:var(--mut);border:2px dashed var(--line);border-radius:16px}
+.empty .btn{margin-top:12px}
+.x{border:0;background:none;color:var(--a);font-weight:600;cursor:pointer;padding:8px}
+.warn{background:var(--abg);color:var(--a);padding:12px 14px;border-radius:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px}
+.note{color:var(--mut);font-size:.85rem;margin-top:26px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="wrap"><h1>Attendance Tracker</h1><p class="sub">Mark who’s here, spot who’s missing, track the percentage.</p></header>
+<div class="wrap">
+<div class="tabs" role="tablist"><button class="tab" role="tab" data-t="mark" aria-selected="true">Mark</button><button class="tab" role="tab" data-t="rep" aria-selected="false">Report</button><button class="tab" role="tab" data-t="stu" aria-selected="false">Students</button></div>
+
+<section class="pane on" id="mark">
+<div class="top"><div class="ringbox"><svg width="104" height="104" viewBox="0 0 104 104"><circle class="bg" cx="52" cy="52" r="46"/><circle class="fg" id="ring" cx="52" cy="52" r="46"/></svg><b id="rt">0%</b></div>
+<div class="sum"><div class="pill p">Present<b id="cp">0</b></div><div class="pill l">Late<b id="cl">0</b></div><div class="pill a">Absent<b id="ca">0</b></div><div class="pill u">Unmarked<b id="cu">0</b></div></div></div>
+<div class="row"><input type="date" id="dt" aria-label="Date"><button class="btn" id="allp">Mark all present</button><button class="btn" id="clr">Clear day</button></div>
+<div class="list" id="ml"></div>
+</section>
+
+<section class="pane" id="rep"><div class="list" id="rl"></div><p class="note">Late counts as attended. Percentages use only the days you have marked for each student.</p></section>
+
+<section class="pane" id="stu">
+<div class="row"><input type="text" id="nm" placeholder="Student name" aria-label="Student name" maxlength="60"><input type="text" id="rn" placeholder="Roll no. (optional)" aria-label="Roll number" maxlength="12" style="flex:.5"><button class="btn pri" id="add">Add student</button></div>
+<div class="list" id="sl"></div>
+<div id="rs"></div>
+</section>
+</div>
+
+<script>
+(function(){
+var KEY="att-v1",S={students:[],rec:{}};
+try{var raw=localStorage.getItem(KEY);if(raw){var o=JSON.parse(raw);if(o&&o.students&&o.rec)S=o}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function $(i){return document.getElementById(i)}
+function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+var dt=$("dt");dt.value=today();
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function ini(n){return n.trim().split(/\s+/).slice(0,2).map(function(w){return w[0]}).join("").toUpperCase()}
+function emptyBox(msg,sample){var b=el("div","empty",msg);if(sample){var s=el("button","btn pri","Load sample class");s.onclick=function(){["Aarav Patil","Diya Shah","Rohan Kulkarni","Sneha Jadhav","Kabir Mehta","Ishita Rao"].forEach(function(n,i){S.students.push({id:"s"+Date.now()+i,name:n,roll:String(i+1)})});save();all()};b.appendChild(document.createElement("br"));b.appendChild(s)}return b}
+function renderMark(){var L=$("ml");L.textContent="";var day=S.rec[dt.value]||{},c={P:0,L:0,A:0};
+if(!S.students.length){L.appendChild(emptyBox("No students yet. Add some in the Students tab.",true))}
+S.students.forEach(function(s,i){var v=day[s.id];if(v)c[v]++;
+var r=el("div","st");r.style.setProperty("--i",Math.min(i,14));r.appendChild(el("div","av",ini(s.name)));
+var n=el("div","nm",s.name);if(s.roll){n.appendChild(el("small","","Roll "+s.roll))}r.appendChild(n);
+var g=el("div","seg");[["P","Present"],["L","Late"],["A","Absent"]].forEach(function(k){var b=el("button","",k[0]);b.dataset.v=k[0];b.setAttribute("aria-label",k[1]+": "+s.name);b.setAttribute("aria-pressed",v===k[0]);
+b.onclick=function(){var d=S.rec[dt.value]=S.rec[dt.value]||{};if(d[s.id]===k[0])delete d[s.id];else d[s.id]=k[0];if(!Object.keys(d).length)delete S.rec[dt.value];save();renderMark();renderRep()};g.appendChild(b)});
+r.appendChild(g);L.appendChild(r)});
+var t=S.students.length,m=c.P+c.L+c.A;$("cp").textContent=c.P;$("cl").textContent=c.L;$("ca").textContent=c.A;$("cu").textContent=t-m;
+var pct=m?Math.round((c.P+c.L)/m*100):0;$("rt").textContent=pct+"%";$("ring").style.strokeDashoffset=289-289*pct/100}
+function renderRep(){var L=$("rl");L.textContent="";if(!S.students.length){L.appendChild(emptyBox("Add students to see a report."));return}
+var dates=Object.keys(S.rec);
+S.students.map(function(s){var p=0,l=0,a=0;dates.forEach(function(d){var v=S.rec[d][s.id];if(v==="P")p++;else if(v==="L")l++;else if(v==="A")a++});var m=p+l+a;return{s:s,p:p,l:l,a:a,m:m,pc:m?Math.round((p+l)/m*100):null}})
+.forEach(function(x,i){var r=el("div","st");r.style.setProperty("--i",Math.min(i,14));r.appendChild(el("div","av",ini(x.s.name)));
+var n=el("div","nm",x.s.name);if(x.s.roll)n.appendChild(el("small","","Roll "+x.s.roll));r.appendChild(n);
+r.appendChild(el("div","pc",x.pc===null?"–":x.pc+"%"));
+var b=el("div","bar");var f=document.createElement("i");f.style.width="0";b.appendChild(f);r.appendChild(b);
+setTimeout(function(){f.style.width=(x.pc||0)+"%"},60);
+r.appendChild(el("div","rep",x.m?("Present "+x.p+" · Late "+x.l+" · Absent "+x.a):"No days marked yet"));L.appendChild(r)})}
+var pend=false;
+function renderStu(){var L=$("sl");L.textContent="";if(!S.students.length)L.appendChild(emptyBox("Your class list is empty.",true));
+S.students.forEach(function(s,i){var r=el("div","st");r.style.setProperty("--i",Math.min(i,14));r.appendChild(el("div","av",ini(s.name)));
+var n=el("div","nm",s.name);if(s.roll)n.appendChild(el("small","","Roll "+s.roll));r.appendChild(n);
+var x=el("button","x","Remove");x.setAttribute("aria-label","Remove "+s.name);x.onclick=function(){S.students=S.students.filter(function(t){return t.id!==s.id});Object.keys(S.rec).forEach(function(d){delete S.rec[d][s.id];if(!Object.keys(S.rec[d]).length)delete S.rec[d]});save();all()};r.appendChild(x);L.appendChild(r)});
+var R=$("rs");R.textContent="";
+if(S.students.length||Object.keys(S.rec).length){if(!pend){var b=el("button","btn sm","Reset all data");b.onclick=function(){pend=true;renderStu()};R.appendChild(b)}
+else{var w=el("div","warn","This deletes every student and record. ");var y=el("button","btn sm","Yes, delete all");y.onclick=function(){S={students:[],rec:{}};pend=false;save();all()};var c=el("button","btn sm","Cancel");c.onclick=function(){pend=false;renderStu()};w.appendChild(y);w.appendChild(c);R.appendChild(w)}}
+R.appendChild(el("p","note","Data is saved in this browser on this device only."))}
+function all(){renderMark();renderRep();renderStu()}
+$("add").onclick=function(){var n=$("nm").value.trim();if(!n){$("nm").focus();return}S.students.push({id:"s"+Date.now(),name:n,roll:$("rn").value.trim()});$("nm").value="";$("rn").value="";save();all();$("nm").focus()};
+$("nm").addEventListener("keydown",function(e){if(e.key==="Enter")$("add").click()});
+$("allp").onclick=function(){if(!S.students.length)return;var d=S.rec[dt.value]=S.rec[dt.value]||{};S.students.forEach(function(s){d[s.id]="P"});save();renderMark();renderRep()};
+$("clr").onclick=function(){delete S.rec[dt.value];save();renderMark();renderRep()};
+dt.onchange=function(){if(!dt.value)dt.value=today();renderMark()};
+document.querySelectorAll(".tab").forEach(function(t){t.onclick=function(){document.querySelectorAll(".tab").forEach(function(x){x.setAttribute("aria-selected",x===t)});document.querySelectorAll(".pane").forEach(function(p){p.classList.toggle("on",p.id===t.dataset.t)});if(t.dataset.t==="rep")renderRep()}});
+all();
+})();
+</script>
+</body>
+</html>
